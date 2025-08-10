@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sistema de Gestão - Loja de Eletrônicos</title>
+  <style>
+    :root{--bg:#f5f7fb;--card:#ffffff;--accent:#0b74da;--muted:#6b7280}
+    *{box-sizing:border-box;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial}
+    body{margin:0;background:var(--bg);color:#111}
+    header{background:linear-gradient(90deg,#07203a 0%, #0b4a6f 100%);color:white;padding:18px 24px}
+    .container{max-width:1100px;margin:18px auto;padding:0 16px}
+    h1{margin:0;font-size:20px}
+
+    .grid{display:grid;grid-template-columns:1fr 420px;gap:18px}
+    .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 6px 18px rgba(10,20,40,0.06)}
+
+    form{display:flex;flex-direction:column;gap:8px}
+    label{font-size:13px;color:var(--muted)}
+    input, select, button, textarea{padding:8px 10px;border-radius:8px;border:1px solid #e6e9ef;font-size:14px}
+    button{cursor:pointer;background:var(--accent);color:#fff;border:none}
+    .muted{color:var(--muted);font-size:13px}
+
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{padding:8px;border-bottom:1px solid #eef2f7;text-align:left}
+    th{font-size:13px;color:var(--muted)}
+
+    .actions button{margin-right:6px;padding:6px 8px;border-radius:8px}
+    .small{font-size:13px;padding:6px 8px}
+
+    .topline{display:flex;gap:12px;align-items:center}
+    .stat{flex:1;padding:12px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfdff);box-shadow:0 4px 10px rgba(10,20,40,0.04)}
+    .stat h3{margin:0;font-size:14px}
+    .stat p{margin:6px 0 0;font-size:20px;font-weight:600}
+
+    .sales-cart{display:flex;flex-direction:column;gap:8px}
+    .cart-list{max-height:220px;overflow:auto}
+
+    .tabs{display:flex;gap:8px;margin-bottom:10px}
+    .tab{padding:8px 12px;border-radius:8px;background:#f1f5f9;cursor:pointer}
+    .tab.active{background:var(--accent);color:#fff}
+
+    footer{margin:28px 0 80px;text-align:center;color:var(--muted);font-size:13px}
+
+    @media(max-width:980px){.grid{grid-template-columns:1fr} .topline{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container"><h1>Lc-Sistema</h1></div>
+  </header>
+
+  <main class="container">
+    <div class="topline" style="margin-bottom:12px">
+      <div class="stat">
+        <h3>Produtos no estoque</h3>
+        <p id="stat-products">0</p>
+      </div>
+      <div class="stat">
+        <h3>Vendas (hoje)</h3>
+        <p id="stat-sales">0</p>
+      </div>
+      <div class="stat">
+        <h3>Receita (hoje)</h3>
+        <p id="stat-revenue">R$ 0,00</p>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <strong>Controle de Produtos</strong>
+          <div>
+            <button class="small" onclick="openTab('products')">Produtos</button>
+            <button class="small" onclick="openTab('sales')">Vendas</button>
+            <button class="small" onclick="openTab('reports')">Relatórios</button>
+          </div>
+        </div>
+
+        <div id="tab-products">
+          <form id="product-form">
+            <div style="display:flex;gap:8px">
+              <input id="p-name" placeholder="Nome do produto (ex: Fone Bluetooth)" required />
+              <input id="p-sku" placeholder="SKU (opcional)" />
+            </div>
+            <div style="display:flex;gap:8px">
+              <input id="p-qty" type="number" min="0" placeholder="Quantidade" required />
+              <input id="p-price" type="number" min="0" step="0.01" placeholder="Preço (R$)" required />
+            </div>
+            <div style="display:flex;gap:8px">
+              <button type="submit">Adicionar / Atualizar</button>
+              <button type="button" onclick="clearProductForm()" style="background:#e2e8f0;color:#111">Limpar</button>
+              <button type="button" onclick="exportProductsCSV()" style="background:#111;color:#fff">Exportar CSV</button>
+            </div>
+          </form>
+
+          <div style="margin-top:12px">
+            <table id="products-table">
+              <thead><tr><th>Nome</th><th>SKU</th><th>Qtd</th><th>Preço</th><th>Ações</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tab-sales" style="display:none">
+          <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
+            <select id="s-product"></select>
+            <input id="s-qty" type="number" min="1" placeholder="Qtd" style="width:100px" />
+            <input id="s-customer" placeholder="Cliente (opcional)" />
+            <button onclick="addToCart()">Adicionar ao carrinho</button>
+          </div>
+
+          <div class="card sales-cart">
+            <strong>Carrinho</strong>
+            <div class="cart-list"><table id="cart-table"><thead><tr><th>Produto</th><th>Qtd</th><th>Preço</th><th>Subtotal</th><th></th></tr></thead><tbody></tbody></table></div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="muted">Total: <strong id="cart-total">R$ 0,00</strong></div>
+              <div>
+                <button onclick="finalizeSale()">Finalizar Venda</button>
+                <button onclick="clearCart()" style="background:#ef4444">Limpar</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <strong>Vendas registradas</strong>
+            <table id="sales-table"><thead><tr><th>ID</th><th>Data</th><th>Itens</th><th>Total</th><th></th></tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+
+        <div id="tab-reports" style="display:none">
+          <div style="display:flex;gap:12px;margin-bottom:12px">
+            <div style="flex:1">
+              <strong>Relatório rápido</strong>
+              <p class="muted">Total de vendas registradas: <span id="report-total-sales">0</span></p>
+              <p class="muted">Receita total: <strong id="report-total-revenue">R$ 0,00</strong></p>
+            </div>
+            <div style="width:320px">
+              <strong>Top produtos</strong>
+              <ol id="top-products" style="padding-left:18px;margin-top:8px"></ol>
+            </div>
+          </div>
+
+          <div class="card">
+            <strong>Gráfico de vendas (últimos 30 dias)</strong>
+            <canvas id="sales-chart" width="800" height="220"></canvas>
+          </div>
+
+          <div style="margin-top:12px;display:flex;gap:8px">
+            <button onclick="exportSalesCSV()">Exportar vendas CSV</button>
+            <button onclick="resetData()" style="background:#ef4444">Resetar dados (apagar tudo)</button>
+          </div>
+        </div>
+
+      </section>
+
+      <aside class="card">
+        <strong>Atalhos</strong>
+        <p class="muted" style="margin-top:8px">Use o formulário de produtos para adicionar ou atualizar. Para editar clique em "Editar" na linha do produto.</p>
+        <hr style="margin:12px 0" />
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button onclick="openTab('products')">Gerenciar Produtos</button>
+          <button onclick="openTab('sales')">Registrar Venda</button>
+          <button onclick="openTab('reports')">Ver Relatórios</button>
+        </div>
+        <hr style="margin:12px 0" />
+        <div>
+          <strong>Sobre</strong>
+          <p class="muted">Sistema simples em HTML + JavaScript (armazenamento local). Ideal para protótipo ou loja pequena.</p>
+        </div>
+      </aside>
+    </div>
+
+    <footer>Desenvolvido por você — modifique conforme necessário. Dados salvos no navegador (localStorage).</footer>
+  </main>
+
+  <script>
+    // ======= Utilitários =======
+    const $ = q => document.querySelector(q);
+    const money = v => 'R$ ' + Number(v).toLocaleString('pt-BR', {minimumFractionDigits:2,maximumFractionDigits:2});
+
+    // ======= Storage Keys =======
+    const K_PRODUCTS = 'loja_eletronicos_products_v1';
+    const K_SALES = 'loja_eletronicos_sales_v1';
+
+    // ======= Estado em memória =======
+    let products = JSON.parse(localStorage.getItem(K_PRODUCTS) || '[]');
+    let sales = JSON.parse(localStorage.getItem(K_SALES) || '[]');
+    let cart = [];
+    let editProductId = null;
+
+    // ======= Inicialização =======
+    window.addEventListener('load', ()=>{
+      renderProducts();
+      renderSales();
+      updateStats();
+      populateProductSelect();
+      drawChart();
+    });
+
+    // ======= Tabs =======
+    function openTab(name){
+      ['products','sales','reports'].forEach(t=>{
+        const el = document.getElementById('tab-'+t);
+        if(!el) return;
+        el.style.display = (t===name)?'block':'none';
+      });
+      drawChart();
+    }
+
+    // ======= Produtos =======
+    document.getElementById('product-form').addEventListener('submit', e=>{
+      e.preventDefault();
+      const name = $('#p-name').value.trim();
+      const sku = $('#p-sku').value.trim();
+      const qty = Number($('#p-qty').value||0);
+      const price = Number($('#p-price').value||0);
+      if(!name || price<=0) return alert('Preencha nome e preço válidos');
+
+      if(editProductId){
+        // atualizar
+        const p = products.find(x=>x.id===editProductId);
+        if(p){p.name=name;p.sku=sku;p.qty=qty;p.price=price}
+        editProductId=null;
+      } else {
+        const id = 'P' + Date.now();
+        products.push({id,name,sku,qty,price});
+      }
+      saveProducts();
+      clearProductForm();
+      renderProducts();
+      populateProductSelect();
+      updateStats();
+    });
+
+    function renderProducts(){
+      const tbody = $('#products-table tbody'); tbody.innerHTML='';
+      products.forEach(p=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHtml(p.name)}</td><td>${escapeHtml(p.sku||'—')}</td><td>${p.qty}</td><td>${money(p.price)}</td>
+          <td class="actions">
+            <button onclick="editProduct('${p.id}')">Editar</button>
+            <button onclick="changeStock('${p.id}',1)">+1</button>
+            <button onclick="changeStock('${p.id}',-1)">-1</button>
+            <button onclick="deleteProduct('${p.id}')" style="background:#ef4444">Apagar</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+      $('#stat-products').innerText = products.reduce((s,p)=>s+p.qty,0);
+    }
+
+    function editProduct(id){
+      const p = products.find(x=>x.id===id); if(!p) return;
+      editProductId=id; $('#p-name').value=p.name; $('#p-sku').value=p.sku; $('#p-qty').value=p.qty; $('#p-price').value=p.price;
+    }
+
+    function changeStock(id,delta){
+      const p = products.find(x=>x.id===id); if(!p) return;
+      p.qty = Math.max(0,p.qty + delta); saveProducts(); renderProducts(); populateProductSelect(); updateStats();
+    }
+
+    function deleteProduct(id){
+      if(!confirm('Deseja realmente apagar este produto?')) return;
+      products = products.filter(x=>x.id!==id); saveProducts(); renderProducts(); populateProductSelect(); updateStats();
+    }
+
+    function clearProductForm(){
+      editProductId=null; $('#p-name').value=''; $('#p-sku').value=''; $('#p-qty').value=''; $('#p-price').value='';
+    }
+
+    function saveProducts(){ localStorage.setItem(K_PRODUCTS, JSON.stringify(products)); }
+
+    function exportProductsCSV(){
+      const rows = [['id','nome','sku','qtd','preco']];
+      products.forEach(p=>rows.push([p.id,p.name,p.sku,p.qty,p.price]));
+      downloadCSV(rows,'produtos.csv');
+    }
+
+    // ======= Vendas & Carrinho =======
+    function populateProductSelect(){
+      const sel = $('#s-product'); sel.innerHTML='';
+      products.forEach(p=>{
+        const opt = document.createElement('option'); opt.value=p.id; opt.text = `${p.name} — ${p.qty} em estoque — ${money(p.price)}`; sel.appendChild(opt);
+      });
+    }
+
+    function addToCart(){
+      const pid = $('#s-product').value; const qty = Number($('#s-qty').value||1);
+      if(!pid) return alert('Selecione um produto');
+      const p = products.find(x=>x.id===pid); if(!p) return alert('Produto não encontrado');
+      if(qty<=0) return alert('Quantidade inválida');
+      if(qty>p.qty) return alert('Quantidade maior que o estoque disponível');
+      const item = cart.find(i=>i.id===pid);
+      if(item) item.qty += qty; else cart.push({id:pid, name:p.name, price:p.price, qty});
+      renderCart();
+    }
+
+    function renderCart(){
+      const tbody = $('#cart-table tbody'); tbody.innerHTML='';
+      let total = 0;
+      cart.forEach((it,idx)=>{
+        const sub = it.qty * it.price; total += sub;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHtml(it.name)}</td><td>${it.qty}</td><td>${money(it.price)}</td><td>${money(sub)}</td>
+          <td><button onclick="removeCartItem(${idx})">Remover</button></td>`;
+        tbody.appendChild(tr);
+      });
+      $('#cart-total').innerText = money(total);
+    }
+
+    function removeCartItem(i){ cart.splice(i,1); renderCart(); }
+    function clearCart(){ if(!confirm('Limpar carrinho?')) return; cart=[]; renderCart(); }
+
+    function finalizeSale(){
+      if(cart.length===0) return alert('Carrinho vazio');
+      // checar estoque
+      for(const it of cart){
+        const p = products.find(x=>x.id===it.id);
+        if(!p || p.qty < it.qty) return alert(`Estoque insuficiente para ${it.name}`);
+      }
+      // reduzir estoque
+      for(const it of cart){
+        const p = products.find(x=>x.id===it.id); p.qty -= it.qty;
+      }
+      // criar venda
+      const total = cart.reduce((s,i)=>s + i.price*i.qty,0);
+      const sale = {id:'S'+Date.now(), date:new Date().toISOString(), items:JSON.parse(JSON.stringify(cart)), total};
+      sales.push(sale);
+      saveProducts(); saveSales();
+      cart = [];
+      renderProducts(); renderSales(); renderCart(); populateProductSelect(); updateStats(); drawChart();
+      alert('Venda registrada com sucesso!');
+    }
+
+    // ======= Vendas render =======
+    function saveSales(){ localStorage.setItem(K_SALES, JSON.stringify(sales)); }
+
+    function renderSales(){
+      const tbody = $('#sales-table tbody'); tbody.innerHTML='';
+      sales.slice().reverse().forEach(s=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${s.id}</td><td>${(new Date(s.date)).toLocaleString()}</td><td>${s.items.length} itens</td><td>${money(s.total)}</td>
+          <td><button onclick='viewSale("${s.id}")'>Ver</button></td>`;
+        tbody.appendChild(tr);
+      });
+      $('#report-total-sales').innerText = sales.length;
+      $('#report-total-revenue').innerText = money(sales.reduce((a,b)=>a+b.total,0));
+    }
+
+    function viewSale(id){
+      const s = sales.find(x=>x.id===id); if(!s) return alert('Venda não encontrada');
+      let html = `Detalhes da venda ${s.id}\nData: ${(new Date(s.date)).toLocaleString()}\n\n`;
+      s.items.forEach(it=> html += `${it.name} — ${it.qty} x ${money(it.price)} = ${money(it.qty*it.price)}\n`);
+      html += `\nTotal: ${money(s.total)}`;
+      alert(html);
+    }
+
+    function exportSalesCSV(){
+      const rows = [['id','date','items_json','total']];
+      sales.forEach(s=>rows.push([s.id,s.date,JSON.stringify(s.items),s.total]));
+      downloadCSV(rows,'vendas.csv');
+    }
+
+    // ======= Relatórios (gráfico simples) =======
+    function drawChart(){
+      const canvas = document.getElementById('sales-chart'); if(!canvas) return;
+      const ctx = canvas.getContext('2d'); ctx.clearRect(0,0,canvas.width,canvas.height);
+      // construir dados últimos 30 dias
+      const days = [];
+      const now = new Date();
+      for(let i=29;i>=0;i--){ const d = new Date(now.getFullYear(), now.getMonth(), now.getDate()-i); days.push({label: `${d.getDate()}/${d.getMonth()+1}`, date:d, value:0}); }
+      for(const s of sales){
+        const sd = new Date(s.date); const dayStr = sd.getFullYear()+"-"+(sd.getMonth()+1)+"-"+sd.getDate();
+        for(const d of days){ if(d.date.toDateString()===sd.toDateString()){ d.value += s.total; break; } }
+      }
+      // desenhar eixos básicos
+      const padding = 30; const w = canvas.width; const h = canvas.height; const gw = w - padding*2; const gh = h - padding*2;
+      const max = Math.max(1, ...days.map(d=>d.value));
+      // linhas horizontais
+      ctx.strokeStyle = '#e6eef8'; ctx.lineWidth = 1;
+      ctx.font = '12px Arial'; ctx.fillStyle = '#333';
+      for(let i=0;i<=4;i++){
+        const y = padding + i*(gh/4);
+        ctx.beginPath(); ctx.moveTo(padding, y); ctx.lineTo(w-padding, y); ctx.stroke();
+        const v = Math.round(max*(1 - i/4)); ctx.fillText(money(v).replace('R$ ','R$ '), 2, y+4);
+      }
+      // barras
+      const bw = gw / days.length * 0.7; let x = padding + (gw/days.length - bw)/2;
+      ctx.fillStyle = '#0b74da';
+      days.forEach(d=>{
+        const hbar = (d.value / max) * gh; const y = padding + gh - hbar;
+        ctx.fillRect(x, y, bw, hbar);
+        x += gw/days.length;
+      });
+
+      // top products
+      const counts = {};
+      for(const s of sales){ for(const it of s.items){ counts[it.id] = (counts[it.id]||0) + it.qty; } }
+      const arr = Object.keys(counts).map(id=>({id,qty:counts[id],name: (products.find(p=>p.id===id)||{}).name || id})).sort((a,b)=>b.qty-a.qty);
+      const topEl = $('#top-products'); topEl.innerHTML=''; arr.slice(0,6).forEach(t=>{ const li=document.createElement('li'); li.innerText = `${t.name} — ${t.qty} unidades`; topEl.appendChild(li); });
+    }
+
+    // ======= Estatísticas =======
+    function updateStats(){
+      const totalProducts = products.reduce((s,p)=>s+p.qty,0);
+      const today = new Date().toISOString().slice(0,10);
+      const salesToday = sales.filter(s=>s.date.slice(0,10)===today);
+      const revenueToday = salesToday.reduce((s,x)=>s+x.total,0);
+      $('#stat-products').innerText = totalProducts;
+      $('#stat-sales').innerText = salesToday.length;
+      $('#stat-revenue').innerText = money(revenueToday);
+    }
+
+    // ======= Helpers =======
+    function downloadCSV(rows, filename){
+      const csv = rows.map(r=>r.map(cell=>`"${String(cell||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    function resetData(){ if(!confirm('Apagar todos os produtos e vendas? Esta ação não pode ser desfeita.')) return; products=[]; sales=[]; saveProducts(); saveSales(); renderProducts(); renderSales(); populateProductSelect(); updateStats(); drawChart(); }
+
+  </script>
+</body>
+</html>
